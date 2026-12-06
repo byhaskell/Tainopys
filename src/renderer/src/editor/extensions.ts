@@ -1,4 +1,4 @@
-import { type Extensions, Mark } from '@tiptap/core'
+import { Extension, type Extensions, Mark } from '@tiptap/core'
 import Highlight from '@tiptap/extension-highlight'
 import Image from '@tiptap/extension-image'
 import TextAlign from '@tiptap/extension-text-align'
@@ -72,6 +72,22 @@ const WordTextStyle = Mark.create({
   },
 })
 
+// Enter on an empty line ends the highlight; other formatting carries on.
+const EndHighlightOnEmptyLine = Extension.create({
+  name: 'endHighlightOnEmptyLine',
+  // Runs before the built-in Enter, which splits the line with the stored marks.
+  priority: 1000,
+  addKeyboardShortcuts() {
+    return {
+      Enter: ({ editor }) => {
+        const { empty, $from } = editor.state.selection
+        if (empty && !$from.parent.content.size) editor.commands.unsetHighlight()
+        return false
+      },
+    }
+  },
+})
+
 const numberAttr = (name: string, fallback: number | null) => ({
   default: fallback,
   parseHTML: (el: HTMLElement) => Number(el.getAttribute(`data-${name}`)) || fallback,
@@ -100,6 +116,7 @@ export const diaryExtensions: Extensions = [
   }),
   TextAlign.configure({ types: ['heading', 'paragraph'], alignments: ['left', 'center', 'right'] }),
   DiaryHighlight,
+  EndHighlightOnEmptyLine,
   WordTextStyle,
   DiaryImage,
   Placeholder.configure({ placeholder: 'Як минув день?' }),

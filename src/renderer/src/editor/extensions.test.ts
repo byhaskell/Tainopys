@@ -79,3 +79,28 @@ describe('diaryExtensions', () => {
     })
   })
 })
+
+describe('Enter after highlighted text', () => {
+  const typeAfterEnters = (enters: number) => {
+    const el = document.createElement('div')
+    editor = new Editor({
+      element: el,
+      extensions: diaryExtensions,
+      content: '<p><strong><mark data-color="yellow">abc</mark></strong></p>',
+    })
+    editor.commands.focus('end')
+    for (let i = 0; i < enters; i++)
+      editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 }))
+    editor.commands.insertContent('d')
+    const doc = editor.getJSON() as DocJson
+    return doc.content?.[doc.content.length - 1].content?.[0].marks?.map((m) => m.type)
+  }
+
+  it('carries the highlight to the next line', () => {
+    expect(typeAfterEnters(1)).toEqual(['bold', 'highlight'])
+  })
+
+  it('ends the highlight, and only it, on Enter in an empty line', () => {
+    expect(typeAfterEnters(2)).toEqual(['bold'])
+  })
+})
