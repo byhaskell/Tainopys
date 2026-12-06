@@ -13,7 +13,7 @@
   <a href="https://github.com/byhaskell/Tainopys/releases/latest"><b>Завантажити</b></a>
 </p>
 
-![Головний екран: календар місяця і запис дня з картинкою, заголовком і списком](docs/screenshots/main.png)
+![Головний екран: пошук, календар місяця і запис дня з картинкою, заголовком і списком](docs/screenshots/main.png)
 
 Тайнопис упорядковує записи по днях, зберігає їх лише на вашому комп'ютері й відкриває тільки вашим паролем або Touch ID. Без акаунтів і без хмари.
 
@@ -41,7 +41,7 @@
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/export.png" alt="Діалог експорту: вибір місяців, формату PDF або DOCX і кількості колонок"></td>
-    <td width="50%"><img src="docs/screenshots/settings.png" alt="Налаштування: профіль, шрифт записів, автоблокування, Touch ID"></td>
+    <td width="50%"><img src="docs/screenshots/settings.png" alt="Налаштування: профіль, шрифт записів, масштаб, перевірка правопису, автоблокування, Touch ID"></td>
   </tr>
   <tr>
     <td align="center">Експорт у PDF або DOCX</td>
