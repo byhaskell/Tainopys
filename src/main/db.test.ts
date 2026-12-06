@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { DocJson } from '../shared/types'
 import {
   type Db,
+  entriesOnThisDay,
   getEntriesBetween,
   getEntry,
   getProfile,
@@ -15,6 +16,7 @@ import {
   needsMigration,
   restoreVersion,
   saveEntry,
+  searchEntries,
   setProfile,
   setSettings,
 } from './db'
@@ -34,14 +36,26 @@ beforeEach(() => {
 describe('db', () => {
   it('returns default profile and settings', () => {
     expect(getProfile(db)).toEqual({ name: '', avatar: null })
-    expect(getSettings(db)).toEqual({ autoLockMinutes: 3, diaryFont: 'script', exportColumns: 3 })
+    expect(getSettings(db)).toEqual({
+      autoLockMinutes: 3,
+      diaryFont: 'script',
+      exportColumns: 3,
+      spellcheck: false,
+      zoom: 1,
+    })
   })
 
   it('stores profile and partial settings', () => {
     setProfile(db, { name: 'Ірина', avatar: { color: '#2F6B55' } })
-    setSettings(db, { autoLockMinutes: 10 })
+    setSettings(db, { autoLockMinutes: 10, spellcheck: true, zoom: 1.2 })
     expect(getProfile(db)).toEqual({ name: 'Ірина', avatar: { color: '#2F6B55' } })
-    expect(getSettings(db)).toEqual({ autoLockMinutes: 10, diaryFont: 'script', exportColumns: 3 })
+    expect(getSettings(db)).toEqual({
+      autoLockMinutes: 10,
+      diaryFont: 'script',
+      exportColumns: 3,
+      spellcheck: true,
+      zoom: 1.2,
+    })
   })
 
   it('deletes the entry when saved empty', () => {
@@ -73,9 +87,61 @@ describe('db', () => {
   })
 })
 
+describe('search', () => {
+  const twoParagraphs = (a: string, b: string): DocJson => ({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: a }] },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: b, marks: [{ type: 'highlight', attrs: { color: 'yellow' } }] },
+        ],
+      },
+    ],
+  })
+
+  it('finds words in any case across paragraphs and marks, newest first', () => {
+    saveEntry(db, '2025-07-10', doc('Поїхали на Море.'))
+    saveEntry(db, '2026-08-01', twoParagraphs('Ранок.', 'Знову море!'))
+    saveEntry(db, '2026-08-02', doc('Гори'))
+    expect(searchEntries(db, 'море')).toEqual([
+      { date: '2026-08-01', text: 'Ранок. Знову море!' },
+      { date: '2025-07-10', text: 'Поїхали на Море.' },
+    ])
+  })
+
+  it('does not match image data or attributes', () => {
+    saveEntry(db, '2026-08-01', {
+      type: 'doc',
+      content: [{ type: 'image', attrs: { src: 'data:image/png;base64,yellow' } }],
+    })
+    saveEntry(db, '2026-08-02', doc('інше'))
+    expect(searchEntries(db, 'yellow')).toEqual([])
+  })
+
+  it('ignores an empty query', () => {
+    saveEntry(db, '2026-08-01', doc('текст'))
+    expect(searchEntries(db, '  ')).toEqual([])
+  })
+})
+
+describe('on this day', () => {
+  it('returns the same day of earlier years, newest first', () => {
+    saveEntry(db, '2024-12-06', doc('два роки тому'))
+    saveEntry(db, '2025-12-06', doc('рік тому'))
+    saveEntry(db, '2025-12-07', doc('інший день'))
+    saveEntry(db, '2026-12-06', doc('сьогодні'))
+    expect(entriesOnThisDay(db, '2026-12-06')).toEqual([
+      { date: '2025-12-06', text: 'рік тому' },
+      { date: '2024-12-06', text: 'два роки тому' },
+    ])
+  })
+})
+
 describe('migrations', () => {
   it('records the schema version so later releases know what to upgrade', () => {
-    expect(db.pragma('user_version', { simple: true })).toBe(2)
+    expect(db.pragma('user_version', { simple: true })).toBe(3)
   })
 
   it('upgrades a database created before versioning without losing entries', () => {
@@ -83,7 +149,7 @@ describe('migrations', () => {
     old.exec(`CREATE TABLE entries (date TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at TEXT NOT NULL);
       INSERT INTO entries VALUES ('2026-11-01', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"старе"}]}]}', 'x');`)
     migrate(old)
-    expect(old.pragma('user_version', { simple: true })).toBe(2)
+    expect(old.pragma('user_version', { simple: true })).toBe(3)
     expect(getEntry(old, '2026-11-01')).toEqual(doc('старе'))
     expect(getSettings(old).autoLockMinutes).toBe(3)
   })

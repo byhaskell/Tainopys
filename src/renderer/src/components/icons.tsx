@@ -110,3 +110,10 @@ export const ImageIcon = ({ size = 18 }: P) => (
     <path d="M21 16l-5-5-8 8" />
   </Svg>
 )
+
+export const ClearFormatIcon = ({ size = 18 }: P) => (
+  <Svg size={size}>
+    <path d="M5 5h12M11 5 8 19" />
+    <path d="m14 14 6 6M20 14l-6 6" />
+  </Svg>
+)

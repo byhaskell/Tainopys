@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import type { DiaryFont, Profile, Settings, UpdateState } from '../../../shared/types'
+import { MAX_ZOOM, MIN_ZOOM, nextZoom } from '../../../shared/zoom'
 import { useUpdateState } from '../hooks/useUpdateState'
 import type { ImportResult } from '../import/runImport'
 import { MIN_PASSWORD } from '../screens/Setup'
@@ -143,6 +144,49 @@ export function SettingsDialog({
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="row">
+          <div>
+            Масштаб
+            <small>Також Ctrl + і Ctrl − (на Mac ⌘ + і ⌘ −)</small>
+          </div>
+          <div className="stepper">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Зменшити"
+              disabled={settings.zoom <= MIN_ZOOM}
+              onClick={() => onSettings({ zoom: nextZoom(settings.zoom, 'out') })}
+            >
+              −
+            </button>
+            <span className="zoom-value">{Math.round(settings.zoom * 100)}%</span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Збільшити"
+              disabled={settings.zoom >= MAX_ZOOM}
+              onClick={() => onSettings({ zoom: nextZoom(settings.zoom, 'in') })}
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            Перевірка правопису
+            <small>Українська, без інтернету. Варіанти — правою кнопкою миші</small>
+          </div>
+          <label className="toggle">
+            <input
+              type="checkbox"
+              aria-label="Перевірка правопису"
+              checked={settings.spellcheck}
+              onChange={(e) => onSettings({ spellcheck: e.target.checked })}
+            />
+            <span />
+          </label>
         </div>
 
         <h3>Безпека</h3>

@@ -25,6 +25,7 @@ import { registerPrintIpc, renderPdf, renderPng, TooLongForImage } from './expor
 import { selectEntries, selectionBounds } from './export/select'
 import { linuxScreenLockWatched } from './screenLock'
 import { getDb, getKey, lock, setSession } from './session'
+import { setSpellcheck } from './spellcheck'
 import { disableTouchId, enableTouchId, touchIdAvailable, unlockKeyWithTouchId } from './touchId'
 import { openVerified } from './unlock'
 import {
@@ -57,6 +58,11 @@ async function readImageFile(url: string): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+function openSession(opened: db.Db, key: Buffer): void {
+  setSession(opened, key)
+  setSpellcheck(db.getSettings(opened).spellcheck)
 }
 
 function entriesFor(sel: ExportSelection): EntryRow[] {
@@ -199,7 +205,7 @@ export function registerIpc(): void {
       opened = null
     }
     if (!opened) return 'unopenable'
-    setSession(opened.db, key)
+    openSession(opened.db, key)
     const notices = [opened.notice]
     try {
       repairVault(dir)
@@ -293,7 +299,10 @@ export function registerIpc(): void {
   handle('getProfile', () => db.getProfile(getDb()))
   handle('setProfile', (p: Profile) => db.setProfile(getDb(), p))
   handle('getSettings', () => db.getSettings(getDb()))
-  handle('setSettings', (s: Partial<Settings>) => db.setSettings(getDb(), s))
+  handle('setSettings', (s: Partial<Settings>) => {
+    db.setSettings(getDb(), s)
+    if (s.spellcheck !== undefined) setSpellcheck(s.spellcheck)
+  })
 
   handle('setTouchId', (enabled: boolean) => {
     if (enabled && touchIdAvailable()) enableTouchId(dir, getKey())
@@ -308,6 +317,8 @@ export function registerIpc(): void {
   handle('listEntryDates', (month: string) => db.listEntryDates(getDb(), month))
   handle('listEntryMonths', () => db.listEntryMonths(getDb()))
   handle('getEntry', (date: string) => db.getEntry(getDb(), date))
+  handle('searchEntries', (query: string) => db.searchEntries(getDb(), query))
+  handle('entriesOnThisDay', (date: string) => db.entriesOnThisDay(getDb(), date))
   handle('saveEntry', (date: string, doc: DocJson | null) => db.saveEntry(getDb(), date, doc))
   handle('listVersions', (date: string) => db.listVersions(getDb(), date))
   handle('getVersion', (id: number) => db.getVersion(getDb(), id))
@@ -337,7 +348,7 @@ export function registerIpc(): void {
     // Whatever happened, the session must hold an open database again.
     const opened = openWithKey(dir, key)
     if (!opened) throw new Error('database cannot be opened')
-    setSession(opened, key)
+    openSession(opened, key)
     return restored
   })
 

@@ -4,12 +4,16 @@ import { createAutosaver } from '../../../shared/autosave'
 import { formatDayTitle, monthKey, toDateKey } from '../../../shared/dates'
 import { isEmptyDoc } from '../../../shared/doc'
 import type { DocJson, Profile, Settings, ShareFormat } from '../../../shared/types'
+import { nextZoom } from '../../../shared/zoom'
 import { Avatar } from '../components/Avatar'
 import { Calendar } from '../components/Calendar'
 import { ExportDialog } from '../components/ExportDialog'
 import { HistoryDialog } from '../components/HistoryDialog'
 import { ImageSizeBar } from '../components/ImageSizeBar'
+import { ImageViewer } from '../components/ImageViewer'
 import { DownloadIcon, GearIcon, LockIcon } from '../components/icons'
+import { OnThisDay } from '../components/OnThisDay'
+import { SearchResults } from '../components/SearchResults'
 import { SettingsDialog } from '../components/SettingsDialog'
 import { ShareDialog } from '../components/ShareDialog'
 import { Toolbar } from '../components/Toolbar'
@@ -37,6 +41,8 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
   const [dialog, setDialog] = useState<'settings' | 'export' | 'history' | 'share' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
+  const [query, setQuery] = useState('')
+  const [viewing, setViewing] = useState<string | null>(null)
   const loadedDate = useRef<string | null>(null)
   const monthRef = useRef(month)
   monthRef.current = month
@@ -59,7 +65,7 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
   const editor = useEditor({
     extensions: diaryExtensions,
     editorProps: {
-      attributes: { class: 'diary-text', spellcheck: 'false' },
+      attributes: { class: 'diary-text' },
       handlePaste: (_view, event) =>
         editorRef.current ? handlePaste(editorRef.current, event) : false,
       handleDrop: (view, event) => {
@@ -70,6 +76,11 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
         event.preventDefault()
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
         insertImageFiles(editorRef.current, files, pos)
+        return true
+      },
+      handleDoubleClickOn: (_view, _pos, node) => {
+        if (node.type.name !== 'image') return false
+        setViewing(String(node.attrs.src))
         return true
       },
     },
@@ -92,6 +103,23 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
   useEffect(() => {
     refreshDates(month)
   }, [month, refreshDates])
+
+  const updateSettings = useCallback((s: Partial<Settings>) => {
+    setSettings((prev) => (prev ? { ...prev, ...s } : prev))
+    window.diary.setSettings(s)
+  }, [])
+
+  const zoom = settings?.zoom
+  const zoomRef = useRef(1)
+  zoomRef.current = zoom ?? 1
+  useEffect(() => {
+    if (zoom) window.diary.setZoom(zoom)
+  }, [zoom])
+  useEffect(
+    () =>
+      window.diary.onZoomKey((step) => updateSettings({ zoom: nextZoom(zoomRef.current, step) })),
+    [updateSettings],
+  )
 
   useEffect(() => {
     if (!editor) return
@@ -217,14 +245,26 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
           <Avatar name={profile.name} avatar={profile.avatar} small />
           <strong>{profile.name}</strong>
         </div>
-        <Calendar
-          month={month}
-          selected={selected}
-          today={today}
-          entryDates={entryDates}
-          onSelect={selectDay}
-          onMonth={setMonth}
+        <input
+          className="input search"
+          type="search"
+          placeholder="Пошук у записах"
+          aria-label="Пошук у записах"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
         />
+        {query.trim() ? (
+          <SearchResults query={query} selected={selected} onOpen={selectDay} />
+        ) : (
+          <Calendar
+            month={month}
+            selected={selected}
+            today={today}
+            entryDates={entryDates}
+            onSelect={selectDay}
+            onMonth={setMonth}
+          />
+        )}
         <div className="side-foot">
           <UpdateBanner onRestart={restartForUpdate} />
           <div className="count">Записів за місяць: {entryDates.length}</div>
@@ -277,11 +317,13 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
             <div className={`font-${settings.diaryFont}`}>
               <EditorContent editor={editor} />
             </div>
+            <OnThisDay date={selected} onOpen={selectDay} />
             {!importing && <ImageSizeBar editor={editor} />}
           </div>
         </div>
       </div>
 
+      {viewing && <ImageViewer src={viewing} onClose={() => setViewing(null)} />}
       {dialog === 'share' && (
         <ShareDialog date={selected} onShare={shareDay} onClose={() => setDialog(null)} />
       )}
@@ -306,10 +348,7 @@ export function Diary({ onLocked }: Props): React.JSX.Element | null {
             setProfile(p)
             window.diary.setProfile(p)
           }}
-          onSettings={(s) => {
-            setSettings({ ...settings, ...s })
-            window.diary.setSettings(s)
-          }}
+          onSettings={updateSettings}
           onClose={() => setDialog(null)}
           importing={importing}
           runImport={runImport}

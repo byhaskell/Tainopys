@@ -7,7 +7,8 @@ export const webPreferences: WebPreferences = {
   contextIsolation: true,
   sandbox: true,
   nodeIntegration: false,
-  spellcheck: false,
+  // Off until unlocked; the setting turns it on through the session (see spellcheck.ts).
+  spellcheck: true,
 }
 
 export function loadRenderer(win: BrowserWindow, hash?: string): Promise<void> {

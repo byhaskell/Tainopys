@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 import type { DiaryApi } from '../shared/types'
 
 const call =
@@ -31,6 +31,8 @@ const api: DiaryApi = {
   listEntryDates: call('listEntryDates'),
   listEntryMonths: call('listEntryMonths'),
   getEntry: call('getEntry'),
+  searchEntries: call('searchEntries'),
+  entriesOnThisDay: call('entriesOnThisDay'),
   saveEntry: call('saveEntry'),
   countEntries: call('countEntries'),
   exportEntries: call('exportEntries'),
@@ -46,6 +48,14 @@ const api: DiaryApi = {
     const listener = (_e: unknown, state: Parameters<typeof cb>[0]): void => cb(state)
     ipcRenderer.on('diary:update-state', listener)
     return () => ipcRenderer.removeListener('diary:update-state', listener)
+  },
+  setZoom(factor) {
+    webFrame.setZoomFactor(factor)
+  },
+  onZoomKey(cb) {
+    const listener = (_e: unknown, step: Parameters<typeof cb>[0]): void => cb(step)
+    ipcRenderer.on('diary:zoom-key', listener)
+    return () => ipcRenderer.removeListener('diary:zoom-key', listener)
   },
   onLockRequest(cb) {
     const listener = (): void => cb()

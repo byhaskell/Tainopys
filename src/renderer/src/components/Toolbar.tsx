@@ -3,7 +3,14 @@ import { useEditorState } from '@tiptap/react'
 import { useRef } from 'react'
 import { HIGHLIGHT_NAMES, HIGHLIGHTS, type HighlightName } from '../../../shared/highlight'
 import { insertImageFiles } from '../editor/insertImages'
-import { AlignIcon, BulletListIcon, ImageIcon, OrderedListIcon, QuoteIcon } from './icons'
+import {
+  AlignIcon,
+  BulletListIcon,
+  ClearFormatIcon,
+  ImageIcon,
+  OrderedListIcon,
+  QuoteIcon,
+} from './icons'
 
 const HIGHLIGHT_LABELS: Record<HighlightName, string> = {
   yellow: 'Жовтий маркер',
@@ -62,6 +69,12 @@ export function Toolbar({ editor, saving, disabled }: Props): React.JSX.Element 
       {button('Курсив', state.italic, () => chain().toggleItalic().run(), <i>К</i>)}
       {button('Підкреслений', state.underline, () => chain().toggleUnderline().run(), <u>П</u>)}
       {button('Закреслений', state.strike, () => chain().toggleStrike().run(), <s>З</s>)}
+      {button(
+        'Прибрати форматування',
+        false,
+        () => chain().unsetAllMarks().run(),
+        <ClearFormatIcon />,
+      )}
       <span className="sep" />
       {HIGHLIGHT_NAMES.map((color) =>
         button(

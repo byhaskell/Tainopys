@@ -1071,3 +1071,112 @@ button:disabled {
 .share-formats {
   grid-template-columns: repeat(3, 1fr);
 }
+
+/* Пошук у записах */
+.input.search {
+  padding: 7px 10px;
+  margin-bottom: 14px;
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 -8px;
+}
+
+.search-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  padding: 0 8px 8px;
+}
+
+.search-hit {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.search-hit:hover,
+.search-hit.on {
+  background: var(--hover);
+}
+
+.search-hit strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.search-hit mark {
+  background: #fff2a8;
+  color: inherit;
+}
+
+/* Цього дня раніше */
+.on-this-day {
+  margin-top: 48px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.otd-title {
+  margin: 0 0 8px;
+  font: 500 14px var(--serif);
+  color: var(--muted);
+}
+
+.otd-item {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  margin: 0 -8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.otd-item:hover {
+  background: var(--hover);
+}
+
+.otd-item strong {
+  flex: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Картинка на весь екран */
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  border: none;
+  background: rgb(0 0 0 / 0.85);
+  cursor: zoom-out;
+}
+
+.image-viewer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.zoom-value {
+  min-width: 44px;
+  text-align: center;
+}

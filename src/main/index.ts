@@ -5,6 +5,7 @@ import { registerIpc } from './ipc'
 import { loadRenderer, webPreferences } from './renderer'
 import { watchLinuxScreenLock } from './screenLock'
 import { isUnlocked, lock, onLocked } from './session'
+import { prepareSpellcheck } from './spellcheck'
 import { checkForUpdates, registerUpdater } from './updater'
 
 let mainWindow: BrowserWindow | null = null
@@ -49,13 +50,45 @@ function createWindow(): void {
     if (menu) menu.popup()
   })
 
+  // The renderer owns the zoom (it is a setting); here the keys only stop reaching the menu.
+  mainWindow.webContents.on('before-input-event', (e, input) => {
+    const step = input.type === 'keyDown' && (input.control || input.meta) && ZOOM_KEYS[input.code]
+    if (!step) return
+    e.preventDefault()
+    mainWindow?.webContents.send('diary:zoom-key', step)
+  })
+
   loadRenderer(mainWindow)
+}
+
+const ZOOM_KEYS: Record<string, 'in' | 'out' | 'reset'> = {
+  Equal: 'in',
+  NumpadAdd: 'in',
+  Minus: 'out',
+  NumpadSubtract: 'out',
+  Digit0: 'reset',
+  Numpad0: 'reset',
+}
+
+function spellingItems(params: Electron.ContextMenuParams): Electron.MenuItemConstructorOptions[] {
+  if (!params.misspelledWord) return []
+  const suggestions = params.dictionarySuggestions.slice(0, 5)
+  return [
+    ...(suggestions.length
+      ? suggestions.map((word) => ({
+          label: word,
+          click: () => mainWindow?.webContents.replaceMisspelling(word),
+        }))
+      : [{ label: 'Немає варіантів', enabled: false }]),
+    { type: 'separator' },
+  ]
 }
 
 function editMenu(params: Electron.ContextMenuParams): Menu | null {
   const flags = params.editFlags
   if (params.isEditable) {
     return Menu.buildFromTemplate([
+      ...spellingItems(params),
       { label: 'Вирізати', role: 'cut', enabled: flags.canCut },
       { label: 'Копіювати', role: 'copy', enabled: flags.canCopy },
       { label: 'Вставити', role: 'paste', enabled: flags.canPaste },
@@ -95,7 +128,7 @@ if (!app.requestSingleInstanceLock()) {
     contents.on('will-navigate', (e) => e.preventDefault())
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     electronApp.setAppUserModelId('com.tainopys.app')
     app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
     registerIpc()
@@ -112,6 +145,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     powerMonitor.on('shutdown', onShutdown as () => void)
     if (process.platform === 'linux') app.on('will-quit', watchLinuxScreenLock(requestLock))
+    await prepareSpellcheck()
     createWindow()
     checkForUpdates()
     app.on('activate', () => {

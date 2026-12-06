@@ -22,7 +22,11 @@ export type Settings = {
   autoLockMinutes: number
   diaryFont: DiaryFont
   exportColumns: ExportColumns
+  spellcheck: boolean
+  zoom: number
 }
+
+export type EntryText = { date: string; text: string }
 
 export type EntryRow = { date: string; content: DocJson }
 
@@ -99,6 +103,8 @@ export interface DiaryApi {
   listEntryDates(month: string): Promise<string[]>
   listEntryMonths(): Promise<string[]>
   getEntry(date: string): Promise<DocJson | null>
+  searchEntries(query: string): Promise<EntryText[]>
+  entriesOnThisDay(date: string): Promise<EntryText[]>
   saveEntry(date: string, doc: DocJson | null): Promise<void>
   countEntries(selection: ExportSelection): Promise<number>
   exportEntries(req: ExportRequest): Promise<ExportResult>
@@ -111,6 +117,8 @@ export interface DiaryApi {
   checkForUpdates(): Promise<void>
   installUpdate(): Promise<void>
   openDownloadPage(): Promise<void>
+  setZoom(factor: number): void
+  onZoomKey(cb: (step: 'in' | 'out' | 'reset') => void): () => void
   onLockRequest(cb: () => void): () => void
   getPrintJob(): Promise<string | null>
   printDone(error?: string): void

@@ -1,6 +1,14 @@
 import type Database from 'better-sqlite3-multiple-ciphers'
 import { isEmptyDoc } from '../shared/doc'
-import type { DocJson, DocNode, EntryRow, Profile, Settings, VersionInfo } from '../shared/types'
+import type {
+  DocJson,
+  DocNode,
+  EntryRow,
+  EntryText,
+  Profile,
+  Settings,
+  VersionInfo,
+} from '../shared/types'
 
 export type Db = Database.Database
 
@@ -32,6 +40,8 @@ const MIGRATIONS = [
      weight INTEGER NOT NULL DEFAULT 0
    );
    CREATE INDEX entry_versions_by_date ON entry_versions (date, saved_at);`,
+  `ALTER TABLE settings ADD COLUMN spellcheck INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE settings ADD COLUMN zoom REAL NOT NULL DEFAULT 1;`,
 ]
 
 export function needsMigration(db: Db): boolean {
@@ -74,17 +84,43 @@ export function setProfile(db: Db, p: Profile): void {
 export function getSettings(db: Db): Settings {
   const row = db
     .prepare(
-      'SELECT auto_lock_minutes AS autoLockMinutes, diary_font AS diaryFont, export_columns AS exportColumns FROM settings WHERE id = 1',
+      'SELECT auto_lock_minutes AS autoLockMinutes, diary_font AS diaryFont, export_columns AS exportColumns, spellcheck, zoom FROM settings WHERE id = 1',
     )
-    .get() as Settings
-  return { ...row }
+    .get() as Omit<Settings, 'spellcheck'> & { spellcheck: number }
+  return { ...row, spellcheck: row.spellcheck === 1 }
 }
 
 export function setSettings(db: Db, s: Partial<Settings>): void {
   const next = { ...getSettings(db), ...s }
   db.prepare(
-    'UPDATE settings SET auto_lock_minutes = ?, diary_font = ?, export_columns = ? WHERE id = 1',
-  ).run(next.autoLockMinutes, next.diaryFont, next.exportColumns)
+    'UPDATE settings SET auto_lock_minutes = ?, diary_font = ?, export_columns = ?, spellcheck = ?, zoom = ? WHERE id = 1',
+  ).run(
+    next.autoLockMinutes,
+    next.diaryFont,
+    next.exportColumns,
+    next.spellcheck ? 1 : 0,
+    next.zoom,
+  )
+}
+
+// The text of each entry, read inside SQLite so the images in the JSON are never copied out.
+const ENTRY_TEXTS = `SELECT date, group_concat(t.value, ' ') AS text
+  FROM entries, json_tree(entries.content) AS t
+  WHERE t.key = 'text' AND t.type = 'text'`
+
+export function searchEntries(db: Db, query: string): EntryText[] {
+  const needle = query.trim().toLocaleLowerCase('uk')
+  if (!needle) return []
+  const rows = db.prepare(`${ENTRY_TEXTS} GROUP BY date ORDER BY date DESC`).all() as EntryText[]
+  return rows.filter((r) => r.text.toLocaleLowerCase('uk').includes(needle))
+}
+
+export function entriesOnThisDay(db: Db, date: string): EntryText[] {
+  return db
+    .prepare(
+      `${ENTRY_TEXTS} AND substr(date, 5) = substr(?, 5) AND date < ? GROUP BY date ORDER BY date DESC`,
+    )
+    .all(date, date) as EntryText[]
 }
 
 export function listEntryDates(db: Db, month: string): string[] {
