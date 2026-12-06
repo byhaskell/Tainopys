@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { processPastedHtml } from './paste'
+import { Editor } from '@tiptap/core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { editorInserts } from '../hooks/pending'
+import { diaryExtensions } from './extensions'
+import { insertImageFiles } from './insertImages'
+import { handlePaste, processPastedHtml } from './paste'
+
+vi.mock('./insertImages', () => ({ insertImageFiles: vi.fn() }))
+vi.mock('./images', () => ({
+  compressImage: vi.fn(async (src: string) => ({ src: `${src}-small`, width: 10, height: 10 })),
+}))
 
 const deps = () => ({
   readFiles: vi.fn(async (urls: string[]) =>
@@ -68,5 +77,66 @@ describe('processPastedHtml', () => {
     expect(html).toBe(
       '<p>А</p><img src="data:image/png;base64,AA-small" data-width="320" data-height="240" data-size="25"><p>Б</p>',
     )
+  })
+})
+
+// jsdom has no ClipboardEvent; ProseMirror creates one for view.pasteHTML.
+class FakeClipboardEvent extends Event {
+  clipboardData: DataTransfer | null
+  constructor(type: string, init?: { clipboardData?: DataTransfer | null }) {
+    super(type)
+    this.clipboardData = init?.clipboardData ?? null
+  }
+}
+vi.stubGlobal('ClipboardEvent', FakeClipboardEvent)
+
+const clipboard = (html: string, files: File[] = []) =>
+  new FakeClipboardEvent('paste', {
+    clipboardData: { getData: (t: string) => (t === 'text/html' ? html : ''), files } as never,
+  }) as unknown as ClipboardEvent
+
+describe('handlePaste', () => {
+  let editor: Editor | null = null
+  afterEach(() => {
+    editor?.destroy()
+    editor = null
+    vi.mocked(insertImageFiles).mockClear()
+  })
+
+  const pasteInto = async (content: string, event: ClipboardEvent) => {
+    const el = document.createElement('div')
+    editor = new Editor({ element: el, extensions: diaryExtensions, content })
+    editor.commands.focus('end')
+    vi.stubGlobal('window', Object.assign(window, { diary: { readImageFiles: async () => [] } }))
+    const handled = handlePaste(editor, event)
+    await editorInserts.idle()
+    return handled
+  }
+
+  it('pastes the copied picture itself, not the HTML that links to it', async () => {
+    const png = new File(['x'], 'image.png', { type: 'image/png' })
+    const html =
+      '<html><body>\r\n<!--StartFragment--><img src="https://example.com/a.png"/><!--EndFragment-->\r\n</body></html>'
+    expect(await pasteInto('<p>x</p>', clipboard(html, [png]))).toBe(true)
+    expect(insertImageFiles).toHaveBeenCalledWith(editor, [png])
+    expect(editor?.getText()).toBe('x')
+  })
+
+  it('never inserts the StartFragment markers as text', async () => {
+    const html =
+      '<html><body>\r\n<!--StartFragment--><img src="https://example.com/a.png"/><!--EndFragment-->\r\n</body></html>'
+    await pasteInto('<p>x</p>', clipboard(html))
+    expect(editor?.getText()).toBe('x')
+  })
+
+  it('joins pasted text into the current paragraph like a normal paste', async () => {
+    const html =
+      '<!--StartFragment-->Word\r\ntext<img src="data:image/png;base64,AA"><!--EndFragment-->'
+    await pasteInto('<p>x</p>', clipboard(html))
+    expect(editor?.getJSON().content?.[0].content?.[0]).toEqual({
+      type: 'text',
+      text: 'xWord text',
+    })
+    expect(editor?.getHTML()).toContain('data:image/png;base64,AA-small')
   })
 })

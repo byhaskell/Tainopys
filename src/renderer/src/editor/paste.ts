@@ -42,31 +42,31 @@ export async function processPastedHtml(html: string, deps: PasteDeps): Promise<
   return doc.body.innerHTML
 }
 
+const hasText = (html: string): boolean =>
+  Boolean(new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim())
+
 export function handlePaste(editor: Editor, event: ClipboardEvent): boolean {
   const data = event.clipboardData
   if (!data) return false
   const html = data.getData('text/html')
-  if (html) {
-    if (!/<img/i.test(html)) return false
+  const files = [...data.files].filter((f) => f.type.startsWith('image/'))
+  // A copied picture comes with HTML that only links to it; the picture itself is in files.
+  if (files.length && !hasText(html)) {
     event.preventDefault()
-    editorInserts.track(
-      processPastedHtml(html, {
-        readFiles: window.diary.readImageFiles,
-        compress: (src) => compressImage(src),
-      }).then((clean) =>
-        // Word wraps its HTML source with \r\n; kept as-is, every wrap becomes a line break.
-        editor
-          .chain()
-          .focus()
-          .insertContent(clean, { parseOptions: { preserveWhitespace: false } })
-          .run(),
-      ),
-    )
+    insertImageFiles(editor, files)
     return true
   }
-  const files = [...data.files].filter((f) => f.type.startsWith('image/'))
-  if (!files.length) return false
+  if (!/<img/i.test(html)) return false
   event.preventDefault()
-  insertImageFiles(editor, files)
+  editorInserts.track(
+    processPastedHtml(html, {
+      readFiles: window.diary.readImageFiles,
+      compress: (src) => compressImage(src),
+    }).then((clean) => {
+      editor.commands.focus()
+      // The editor's own paste drops Word's comments and the line wraps of its HTML source.
+      editor.view.pasteHTML(clean)
+    }),
+  )
   return true
 }
