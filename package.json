@@ -1,6 +1,6 @@
 {
   "name": "tainopys",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "productName": "Tainopys",
   "description": "Особисті записи з повним шифруванням",
   "main": "./out/main/index.js",
